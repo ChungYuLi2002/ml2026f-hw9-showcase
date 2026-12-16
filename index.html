@@ -8,11 +8,13 @@
      姓名、學號，以及三個字型檔的檔名（放在和 index.html 同一個資料夾；
      放在子資料夾就寫 fonts/xxx.ttf）。還沒做的 baseline 留空 ""。
      助教的批改程式也是讀這幾行，請不要改 name="hw9:…" 的部分。 -->
-<meta name="hw9:name"       content="李忠諭">
-<meta name="hw9:student-id" content="114598099">
-<meta name="hw9:simple"     content="MOE114598099.ttf">
-<meta name="hw9:medium"     content="Big5_Big5e_114598099.ttf">
-<meta name="hw9:strong"     content="noto114598099.ttf">
+<meta name="hw9:name"       content="賴秋彤">
+<meta name="hw9:student-id" content="114598033">
+<meta name="hw9:simple"     content="MOE114598033.ttf">
+<meta name="hw9:medium"     content="Big5_Big5e_114598033.ttf">
+<meta name="hw9:strong"     content="noto114598033.ttf">
+<!-- 書寫用的筆（照片檔名）：右上角會出現筆的圖示，點了看照片。不想放就留空 "" 或刪掉這行 -->
+<meta name="hw9:pen"        content="pen.jpg">
 <!-- ========================================================== -->
 
 <title>作業九</title>
@@ -41,12 +43,19 @@
   a { color: inherit; }
   .page { max-width: 1280px; margin: 24px auto 48px; padding: 0 20px; }
   .head {
+    display: flex; flex-wrap: wrap; align-items: center;
     background: #fff; border: 1px solid var(--line); border-radius: 10px;
     padding: 14px 20px; margin-bottom: 16px;
   }
-  h1 { margin: 0; font-size: 28px; }
+  h1 { flex: 1; margin: 0; font-size: 28px; }
   h1 span { margin-left: 16px; font-size: 20px; font-weight: normal; color: var(--muted); }
-  .notice { color: var(--bad); margin-top: 4px; }
+  .notice { flex-basis: 100%; color: var(--bad); margin-top: 4px; }
+  .pen { padding: 4px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+  .pen:hover { color: var(--ink); }
+  .pen svg { display: block; width: 30px; height: 30px; }
+  .pen-photo { padding: 12px; border: 0; border-radius: 10px; cursor: pointer; }
+  .pen-photo::backdrop { background: rgb(0 0 0 / .5); }
+  .pen-photo img { display: block; max-width: 80vw; max-height: 80vh; }
 
   /* 三個 baseline：外框是 baseline 顏色，裡面白色 */
   .simple { --c: #00b050; }
@@ -123,7 +132,7 @@
 
 <div class="page" id="page">
   <div class="head">
-    <h1>作業 09<span id="who"></span></h1>
+    <h1 id="title">作業 09<span id="who"></span></h1>
     <div class="notice" id="notice" hidden>直接點兩下開啟時，瀏覽器不允許讀取 txt 和 ttf。請用 GitHub Pages 的網址，或在這個資料夾執行 python -m http.server 後開啟 http://localhost:8000。</div>
   </div>
   <div class="summary" id="summary"></div>
@@ -136,8 +145,8 @@
     { key: "medium", title: "Medium Baseline", desc: "Big5 ＋ Big5E",      txt: "assets/big5_bige_newline.txt" },
     { key: "strong", title: "Strong Baseline", desc: "思源黑體全字",       txt: "assets/NotoSansTC-ExtraLight_newline.txt" },
   ];
-  const MANUSCRIPT = "assets/1151_manuscript.txt";   // 稿紙上的字：展示區用藍色，其他（電腦生成）用黑色
-  const TOL = 10;           // 字型的字數、缺字和字表差 10 字以內都算完成（網頁上不說明）
+  const MANUSCRIPT = "assets/1151_manuscript.txt";   // 稿紙上的字（手寫）：檢查字數時扣掉；展示區用藍色，其他（電腦生成）用黑色
+  const TOL = 10;           // 電腦生成字數差 10 字以內、缺字 10 字以內都算完成
   const CHUNK = 120;        // 展示區每段字數（要能被每種欄數整除，CSS 的 120 也要一起改）
 
   const $ = (id) => document.getElementById(id);
@@ -150,28 +159,56 @@
   $("who").textContent = [meta("name"), meta("student-id")].filter(Boolean).join("　");
   $("notice").hidden = location.protocol !== "file:";
 
-  /* ---------- 讀檔 ---------- */
-  // 每次都重新下載整個檔案，不用瀏覽器快取，換了字型檔或字表馬上生效。網路不穩時再試一次
-  async function get(url, type) {
-    const read = async () => {
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) throw `找不到 ${url}`;
-      return res[type]();
-    };
-    return read().catch(read);
+  // 書寫用的筆：有填 hw9:pen 才出現圖示，點了跳出照片，再點一下（或按 Esc）關閉
+  if (meta("pen")) {
+    $("title").insertAdjacentHTML("afterend", `<button class="pen" title="書寫用的筆" aria-label="書寫用的筆">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+        <path transform="rotate(45 12 12)" d="M9.5 1h5v15L12 22l-2.5-6zM9.5 16h5M9.5 10h5M14.5 2.5H17V8"/></svg></button>
+      <dialog class="pen-photo"><img src="${esc(meta("pen"))}" alt="書寫用的筆" loading="lazy"></dialog>`);
+    const button = $("title").nextElementSibling, photo = button.nextElementSibling;
+    button.onclick = () => photo.showModal();
+    photo.onclick = () => photo.close();
   }
+
+  /* ---------- 讀檔 ---------- */
+  // 每次都問伺服器最新的檔案，不經過瀏覽器快取
+  async function get(url, headers) {
+    const res = await fetch(url, { cache: "no-store", headers });
+    if (!res.ok && res.status !== 304) throw `找不到 ${url}`;
+    return res;
+  }
+  const retry = (load) => load().catch(() => load(true));           // 失敗時（例如網路不穩）再試一次
 
   // 字表：去掉空白字元與重複的字
-  const loadChars = async (file) => new Set((await get(file, "text")).replace(/\s/gu, ""));
+  const loadChars = (file) => retry(async () => new Set((await (await get(file)).text()).replace(/\s/gu, "")));
 
-  // 下載字型：檢查字數和展示區都用同一份檔案。回傳字型裡有哪些字，woff2 讀不到則回傳 null
-  async function loadFont(b) {
-    const buf = await get(b.file, "arrayBuffer");
-    const chars = readFont(new DataView(buf));
+  // 下載字型。GitHub 有時很慢，所以：
+  // 1. 下載過的字型自己存一份（Cache Storage），下次先問伺服器，檔案沒有更新（304）就用存的
+  // 2. 「有哪些字」通常在檔案前段，邊下載邊試讀，讀到就先更新卡片，不用等整個下載完
+  async function loadFont(b, again) {
+    const url = new URL(b.file, location.href).href;
+    const store = await window.caches?.open("hw9-fonts").catch(() => null);
+    const saved = again ? null : await store?.match(url);           // 第二次嘗試就不用存的，整個重新下載
+    let res = await get(url, saved ? { "If-None-Match": saved.headers.get("etag") } : {});
+    if (res.status === 304) res = saved;
+
+    const reader = res.body.getReader(), parts = [], join = () => new Blob(parts).arrayBuffer();
+    let chars, size = 0, next = 2 ** 18;
+    for (let r; !(r = await reader.read()).done;) {
+      parts.push(r.value);
+      size += r.value.length;
+      b.section.querySelector(".meta").textContent = `字型下載中… ${(size / 1e6).toFixed(1)} MB`;
+      if (chars !== undefined || size < next) continue;
+      next *= 2;
+      try { update(b, chars = readFont(new DataView(await join()))); } catch { /* 還沒下載到，繼續 */ }
+    }
+    const buf = await join(), etag = res.headers.get("etag");
+    if (chars === undefined) update(b, readFont(new DataView(buf)));
     document.fonts.add(await new FontFace(`hw9-${b.key}`, buf).load());
-    return chars;
+    if (etag && res !== saved) store?.put(url, new Response(buf, { headers: { etag } })).catch(() => {});   // 確定能用才存
   }
 
+  // 字型裡有哪些字（Set）；woff2 讀不到，回傳 null
   function readFont(dv) {
     if (dv.getUint16(0) === 0x774f) return null;                    // "wO"：woff 或 woff2
     for (let p = 12; p < 12 + dv.getUint16(4) * 16; p += 16) {
@@ -209,8 +246,8 @@
   }
 
   /* ---------- 總覽卡片 ---------- */
-  // 字型裡的字要和字表一樣：字數和缺字都在 TOL 以內才算完成。
-  // 三個 baseline 要各自用自己的字表打包，同一個字型交好幾份會因為字數不符而沒完成。
+  // 電腦生成字數 = 字型全部的字 − 手寫字，要和「字表 − 手寫字」一樣；字數差和缺字都在 TOL 以內才算完成。
+  // 手寫字不管有沒有在字表裡，都可以一起打包。同一個字型交好幾份會因為字數不符而沒完成。
   function renderCard(b) {
     const fixes = [];
     let count = "—", miss = "—", countOk = false, missOk = false;
@@ -218,14 +255,15 @@
     else if (b.problem) fixes.push(`${b.problem}，${b.problem === "字型檔壞掉" ? "瀏覽器無法載入" : "請確認檔名和檔案位置"}`);
     else if (!b.font) fixes.push("woff2 無法檢查字數，請改交 ttf");
     if (!b.chars) fixes.push(`讀不到字表 ${b.txt}`);
+    if (!b.hand) fixes.push(`讀不到手寫字清單 ${MANUSCRIPT}`);
     if (!fixes.length) {
-      const m = b.missing.length, total = b.chars.size - m + b.extra;
-      count = fmt(total);
+      const m = b.missing.length;
+      count = fmt(b.gen);
       miss = fmt(m);
-      countOk = Math.abs(total - b.chars.size) <= TOL;
+      countOk = Math.abs(b.gen - b.goal) <= TOL;
       missOk = m <= TOL;
       if (!(countOk && missOk)) {
-        if (b.extra > TOL || b.duplicate) fixes.push("請分別打包不同 baseline 字體");
+        if (b.genExtra > TOL || b.duplicate) fixes.push("請分別打包不同 baseline 字體");
         if (m) fixes.push(`缺字內容：${esc(b.missing.slice(0, 40).join(""))}${m > 40 ? "……" : ""}`);
       }
     }
@@ -234,7 +272,7 @@
     b.card.innerHTML = `<h2>${b.title}<small>字型檔名：${!name ? "（沒有填）" : b.problem ? name : `<a href="${name}">${name}</a>`}</small></h2>
       <div class="status">${done ? "✓完成" : b.file && !b.font && !b.problem ? "無法檢查" : "尚未完成"}</div>
       <ul class="checks">
-        <li${countOk ? ` class="pass"` : ""}>該字體規定字數(${count} / ${b.chars ? fmt(b.chars.size) : "—"})</li>
+        <li${countOk ? ` class="pass"` : ""}>電腦生成字數(${count} / ${b.chars && b.hand ? fmt(b.goal) : "—"})</li>
         <li${missOk ? ` class="pass"` : ""}>缺字(${miss})</li></ul>
       ${fixes.length ? `<div class="fix">修正<ul>${fixes.map((t) => `<li>${t}</li>`).join("")}</ul></div>` : ""}`;
   }
@@ -262,12 +300,17 @@
     box.innerHTML = html;
   }
 
-  // 比對字型和字表，更新卡片與展示區
-  function update(b) {
-    b.missing = b.chars && b.font ? [...b.chars].filter((c) => !b.font.has(c)) : [];
-    b.extra = b.chars && b.font ? [...b.font].filter((c) => !b.chars.has(c) && !isBlank(c)).length : 0;
+  // 比對字型裡的字和字表，更新卡片
+  function update(b, font) {
+    b.font = font;
+    const list = [...(b.chars || [])], all = b.chars && font ? [...font].filter((c) => b.chars.has(c) || !isBlank(c)) : [];
+    const isGen = (c) => !b.hand?.has(c), isExtra = (c) => !b.chars.has(c);
+    b.missing = font ? list.filter((c) => !font.has(c)) : [];
+    b.extra = all.filter(isExtra).length;                           // 字表以外的字
+    b.goal = list.filter(isGen).length;                             // 規定的電腦生成字數：3751 / 15888 / 19138
+    b.gen = all.filter(isGen).length;                               // 字型裡的電腦生成字數
+    b.genExtra = all.filter((c) => isGen(c) && isExtra(c)).length;  // 其中字表以外的字
     renderCard(b);
-    renderShowcase(b);
   }
 
   /* ---------- 開始 ---------- */
@@ -281,13 +324,15 @@
       <h3>${b.title}：${b.desc}</h3><div class="meta">讀取中…</div><div class="glyph-box" style="font-family: hw9-${b.key}, serif"></div></section>`);
     b.section = $("page").lastElementChild;
 
+    [b.chars, b.hand] = await Promise.all([loadChars(b.txt).catch(() => null), manuscript]);
     b.problem = b.file ? "" : "未繳交";
-    const font = b.file ? loadFont(b).catch((e) => {
-      b.problem = typeof e === "string" ? "找不到字型檔" : e instanceof TypeError ? "讀不到字型檔" : "字型檔壞掉";
-      return null;
-    }) : null;
-    [b.chars, b.font, b.hand] = await Promise.all([loadChars(b.txt).catch(() => null), font, manuscript]);
-    update(b);
+    if (b.file) {
+      await retry((again) => loadFont(b, again)).catch((e) => {
+        b.problem = typeof e === "string" ? "找不到字型檔" : e instanceof TypeError ? "讀不到字型檔" : "字型檔壞掉";
+      });
+    }
+    if (b.problem) update(b, null);
+    renderShowcase(b);
   }
 
   // 三個都讀完後：檢查是不是同一個字型交了好幾份
